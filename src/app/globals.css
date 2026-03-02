@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --brand-green: #1A7F3C;
+    --brand-gold:  #FFD700;
+  }
+
+  /* Improve tap targets on mobile */
+  button, a, input, select, textarea {
+    @apply touch-manipulation;
+  }
+
+  /* Focus visible for accessibility */
+  *:focus-visible {
+    @apply outline-2 outline-primary-600 outline-offset-2;
+  }
+}
+
+@layer components {
+  /* Card base */
+  .card {
+    @apply bg-white rounded-xl shadow-sm border border-gray-100;
+  }
+
+  /* Listing card hover */
+  .listing-card {
+    @apply card transition-shadow duration-200 hover:shadow-md;
+  }
+
+  /* Primary button */
+  .btn-primary {
+    @apply bg-primary-600 text-white font-semibold px-4 py-3 rounded-lg
+           hover:bg-primary-700 active:bg-primary-800
+           transition-colors duration-150
+           disabled:opacity-50 disabled:cursor-not-allowed
+           min-h-[44px];
+  }
+
+  /* Secondary button */
+  .btn-secondary {
+    @apply bg-white text-gray-700 font-semibold px-4 py-3 rounded-lg border border-gray-300
+           hover:bg-gray-50 active:bg-gray-100
+           transition-colors duration-150
+           min-h-[44px];
+  }
+
+  /* WhatsApp button */
+  .btn-whatsapp {
+    @apply bg-[#25D366] text-white font-semibold px-4 py-3 rounded-lg
+           hover:bg-[#20BA5A] active:bg-[#1CA050]
+           transition-colors duration-150
+           min-h-[44px] flex items-center gap-2 justify-center;
+  }
+
+  /* Badge */
+  .badge-featured {
+    @apply bg-gold-500 text-gray-900 text-xs font-bold px-2 py-0.5 rounded;
+  }
+
+  .badge-urgent {
+    @apply bg-red-600 text-white text-xs font-bold px-2 py-0.5 rounded;
+  }
+
+  /* Form input */
+  .form-input {
+    @apply w-full px-4 py-3 border border-gray-300 rounded-lg
+           text-base bg-white
+           focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent
+           placeholder:text-gray-400
+           disabled:bg-gray-100 disabled:cursor-not-allowed
+           min-h-[44px];
+  }
+
+  /* Container */
+  .container-page {
+    @apply max-w-7xl mx-auto px-4 sm:px-6;
+  }
+}
+
+@layer utilities {
+  /* Line clamp utilities */
+  .line-clamp-1 { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+  .line-clamp-2 { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .line-clamp-3 { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+}

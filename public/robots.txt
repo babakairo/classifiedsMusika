@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /login
+Disallow: /onboarding
+
+Sitemap: https://zimclassifieds.co.zw/sitemap.xml

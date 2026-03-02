@@ -1,0 +1,152 @@
+version: '3.9'
+
+# ============================================================
+# ZimClassifieds — Docker Compose
+# Development: docker compose up -d
+# Production:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# ============================================================
+
+services:
+  # ── Next.js App ─────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder  # Use builder stage for dev (has source maps)
+    container_name: zimclassifieds_app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-secret}@db:5432/${POSTGRES_DB:-zimclassifieds}
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - S3_REGION=${S3_REGION}
+      - S3_ENDPOINT=${S3_ENDPOINT}
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY}
+      - S3_SECRET_KEY=${S3_SECRET_KEY}
+      - S3_BUCKET=${S3_BUCKET}
+      - CDN_BASE_URL=${CDN_BASE_URL}
+      - AFRICASTALKING_API_KEY=${AFRICASTALKING_API_KEY}
+      - AFRICASTALKING_USERNAME=${AFRICASTALKING_USERNAME}
+      - PAYNOW_INTEGRATION_ID=${PAYNOW_INTEGRATION_ID}
+      - PAYNOW_INTEGRATION_KEY=${PAYNOW_INTEGRATION_KEY}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
+      - APP_URL=${APP_URL:-http://localhost:3000}
+    volumes:
+      - ./src:/app/src:delegated        # Hot-reload source files
+      - ./public:/app/public:delegated
+      - ./prisma:/app/prisma:delegated
+      - /app/node_modules               # Don't mount node_modules (use container's)
+      - /app/.next                      # Don't mount .next
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - zimclassifieds_network
+    command: npm run dev  # Override for development
+
+  # ── PostgreSQL ───────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: zimclassifieds_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zimclassifieds}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
+      # Performance tuning for a small server (2GB RAM)
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    ports:
+      - "127.0.0.1:5432:5432"  # Bind to localhost only — don't expose to internet
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-zimclassifieds}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - zimclassifieds_network
+    command: >
+      postgres
+        -c shared_buffers=256MB
+        -c effective_cache_size=1GB
+        -c maintenance_work_mem=64MB
+        -c checkpoint_completion_target=0.9
+        -c wal_buffers=16MB
+        -c default_statistics_target=100
+        -c random_page_cost=1.1
+        -c effective_io_concurrency=200
+        -c max_connections=100
+
+  # ── Redis ─────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: zimclassifieds_redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"  # Localhost only
+    volumes:
+      - redis_data:/data
+      - ./scripts/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    command: redis-server /usr/local/etc/redis/redis.conf
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - zimclassifieds_network
+
+  # ── Nginx Reverse Proxy ──────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: zimclassifieds_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/sites/zimclassifieds.conf:/etc/nginx/conf.d/default.conf:ro
+      - certbot_certs:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    depends_on:
+      - app
+    networks:
+      - zimclassifieds_network
+
+  # ── Certbot (Let's Encrypt SSL) ───────────────────────────────
+  certbot:
+    image: certbot/certbot:latest
+    container_name: zimclassifieds_certbot
+    volumes:
+      - certbot_certs:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+    # Run manually: docker compose run certbot certonly --webroot -w /var/www/certbot -d zimclassifieds.co.zw
+    command: echo "Certbot ready. Run manually to obtain certificates."
+    networks:
+      - zimclassifieds_network
+
+volumes:
+  postgres_data:
+    name: zimclassifieds_postgres
+  redis_data:
+    name: zimclassifieds_redis
+  certbot_certs:
+    name: zimclassifieds_certs
+  certbot_www:
+    name: zimclassifieds_www
+
+networks:
+  zimclassifieds_network:
+    name: zimclassifieds_net
+    driver: bridge
